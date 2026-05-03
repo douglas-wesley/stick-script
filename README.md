@@ -75,6 +75,19 @@ Ele monitora uma pasta específica, converte imagens (JPG, PNG, GIF) para WebP (
    # Para grupos, utilize a formatação de grupo: ID_DO_GRUPO@g.us
    ```
 
+   Você também pode personalizar:
+
+   ```env
+   # Pasta monitorada
+   PASTA_ORIGEM="imgs"
+   # Reenviar os arquivos já existentes ao iniciar
+   REENVIAR_EXISTENTES="true"
+   # Mover arquivo após envio bem-sucedido
+   MOVER_APOS_ENVIO="true"
+   # Intervalo entre verificações (segundos)
+   INTERVALO_VERIFICACAO="3"
+   ```
+
 ### Execução
 
 1. Crie uma pasta chamada `imgs` na raiz do projeto (se não existir).

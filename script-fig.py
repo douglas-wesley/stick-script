@@ -7,6 +7,21 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+
+def env_bool(name, default=False):
+    value = os.getenv(name)
+    if value is None:
+        return default
+    return value.strip().lower() in ("1", "true", "t", "yes", "y", "on")
+
+
+def numero_valido(numero):
+    """Valida o formato do número de telefone (ex: 558192746868)"""
+    if numero.endswith("@c.us") or numero.endswith("@g.us"):
+        numero = numero.split("@")[0]
+    return numero.isdigit() and len(numero) >= 10
+
+
 # Some environments set PLAYWRIGHT_BROWSERS_PATH to a tmp dir that gets cleaned,
 # which makes Playwright fail to find the downloaded browsers.
 os.environ["PLAYWRIGHT_BROWSERS_PATH"] = os.path.expanduser("~/.cache/ms-playwright")
@@ -14,12 +29,17 @@ os.environ["PLAYWRIGHT_BROWSERS_PATH"] = os.path.expanduser("~/.cache/ms-playwri
 # --- Configurações Iniciais ---
 NUMERO_DESTINO = os.getenv("NUMERO_DESTINO")  # Lido do arquivo .env
 # Para grupos, use algo como: "SEU_ID_DO_GRUPO@g.us"
-PASTA_ORIGEM = "imgs"  # Pasta onde você vai colocar as imagens
+PASTA_ORIGEM = os.getenv("PASTA_ORIGEM", "imgs")
 EXTENSOES_CONVERSAO = (".jpg", ".jpeg", ".png", ".gif")
 EXTENSOES_PERMITIDAS = EXTENSOES_CONVERSAO + (".webp",)
-REENVIAR_EXISTENTES = True  # Reenvia arquivos ja na pasta ao iniciar
+REENVIAR_EXISTENTES = env_bool("REENVIAR_EXISTENTES", True)
+MOVER_APOS_ENVIO = env_bool("MOVER_APOS_ENVIO", True)
+INTERVALO_VERIFICACAO = float(os.getenv("INTERVALO_VERIFICACAO", "3"))
 if not NUMERO_DESTINO:
     raise ValueError("NUMERO_DESTINO nao definido. Configure no arquivo .env")
+
+if not numero_valido(NUMERO_DESTINO):
+    raise ValueError("NUMERO_DESTINO invalido. Configure no arquivo .env")
 
 DESTINO_RESOLVIDO = NUMERO_DESTINO
 
@@ -50,11 +70,11 @@ def converter_para_webp(caminho_imagem):
     ]
 
     try:
-        subprocess.run(comando, check=True, capture_output=True)
+        subprocess.run(comando, check=True, capture_output=True, text=True)
         print(f"✅ Convertido: {os.path.basename(caminho_imagem)} -> {caminho_webp}")
         return caminho_webp
     except subprocess.CalledProcessError as e:
-        print(f"❌ Erro na conversão de {caminho_imagem}: {e.stderr.decode()}")
+        print(f"❌ Erro na conversão de {caminho_imagem}: {e.stderr.strip()}")
         return None
 
 
@@ -122,6 +142,7 @@ def processar_imagens():
     """Verifica a pasta, converte e envia novas imagens"""
     arquivos_processados = set()
     processar_todos = REENVIAR_EXISTENTES
+    os.makedirs(PASTA_ORIGEM, exist_ok=True)
 
     while True:
         # Lista todos os arquivos na pasta
@@ -154,7 +175,7 @@ def processar_imagens():
                         # Envia a figurinha
                         enviado = enviar_figurinha(arquivo_webp)
 
-                        if enviado:
+                        if enviado and MOVER_APOS_ENVIO:
                             arquivos_processados.add(caminho_completo)
                             arquivos_processados.add(arquivo_webp)
 
@@ -178,6 +199,9 @@ def processar_imagens():
                                 os.path.join(pasta_processadas, arquivo),
                             )
                             print(f"📁 Original movido para: {pasta_processadas}")
+                        elif enviado:
+                            arquivos_processados.add(caminho_completo)
+                            arquivos_processados.add(arquivo_webp)
                         else:
                             print(f"⚠️ Envio falhou, mantendo arquivo em: {PASTA_ORIGEM}")
                     else:
@@ -185,7 +209,7 @@ def processar_imagens():
                 else:
                     print(f"⚠️ Formato não suportado: {arquivo}")
         processar_todos = False
-        time.sleep(3)  # Aguarda 3 segundos antes de verificar novamente
+        time.sleep(INTERVALO_VERIFICACAO)
 
 
 # --- Inicialização do Bot e Conexão com o WhatsApp Web---
