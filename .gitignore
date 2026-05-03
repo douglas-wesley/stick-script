@@ -1,0 +1,14 @@
+imgs/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+build/
+develop-eggs/
+tokens/
+wpp-profile/
+.env
+.DS_Store
